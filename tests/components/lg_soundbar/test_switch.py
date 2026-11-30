@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 
 from . import find_update_callback, setup_integration
 
-ENTITY_ID = "switch.127_0_0_1_night_mode"
+ENTITY_ID = "switch.127_0_0_1_night_time"
 
 
 def send_night_time(callback: MagicMock, enabled: bool) -> None:
