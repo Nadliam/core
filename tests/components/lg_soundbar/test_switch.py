@@ -1,5 +1,6 @@
 """Test the lg_soundbar switch."""
 
+import logging
 from unittest.mock import MagicMock
 
 import pytest
@@ -68,6 +69,7 @@ async def test_switch_created_once_when_setup_and_device_report_overlap(
     hass: HomeAssistant,
     mock_temescal: MagicMock,
     mock_config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test that overlapping setup and report calls create the switch once.
 
@@ -84,6 +86,11 @@ async def test_switch_created_once_when_setup_and_device_report_overlap(
     await hass.async_block_till_done()
 
     assert hass.states.get(ENTITY_ID).state == "off"
+    assert not any(
+        "Entity id already exists" in str(record.message)
+        for record in caplog.records
+        if record.levelno >= logging.ERROR
+    )
     mock_temescal.return_value.send_packet.assert_not_called()
 
 
