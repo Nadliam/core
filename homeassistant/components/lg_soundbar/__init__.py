@@ -32,10 +32,26 @@ class TemescalBridge:
         """Initialize the bridge and connect to the device."""
         self._host = host
         self._listeners: list[Callable[[dict[str, Any]], None]] = []
+        self._night_time_confirmed = False
+        self._night_time_state: bool | None = None
         self._device = temescal.temescal(host, port=port, callback=self.handle_event)
         self._device.get_product_info()
         self._device.get_mac_info()
         self.refresh()
+
+    @property
+    def night_time_confirmed(self) -> bool:
+        """Return whether the device reported the night time setting.
+
+        Older models do not have the setting, so the switch is only set up
+        once the device has reported it.
+        """
+        return self._night_time_confirmed
+
+    @property
+    def night_time_state(self) -> bool | None:
+        """Return the last reported night time state."""
+        return self._night_time_state
 
     @property
     def host(self) -> str:
@@ -74,11 +90,16 @@ class TemescalBridge:
         self._listeners.append(listener)
 
     def remove_listener(self, listener: Callable[[dict[str, Any]], None]) -> None:
-        """Remove a listener that was added before."""
-        self._listeners.remove(listener)
+        """Remove a listener that was added before, if still registered."""
+        if listener in self._listeners:
+            self._listeners.remove(listener)
 
     def handle_event(self, response: dict[str, Any]) -> None:
         """Fan out an event from the device to all listeners."""
+        data = response.get("data") or {}
+        if response.get("msg") == MSG_SETTING_VIEW_INFO and KEY_NIGHT_TIME in data:
+            self._night_time_state = data[KEY_NIGHT_TIME]
+            self._night_time_confirmed = True
         for listener in list(self._listeners):
             listener(response)
 

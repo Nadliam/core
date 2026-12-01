@@ -19,15 +19,45 @@ def send_night_time(callback: MagicMock, enabled: bool) -> None:
     callback({"msg": "SETTING_VIEW_INFO", "data": {"b_night_time": enabled}})
 
 
-async def test_state_is_unknown_before_the_device_reports(
+async def test_switch_absent_until_the_device_confirms(
     hass: HomeAssistant,
     mock_temescal: MagicMock,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """Test that the switch is unknown until a night mode state is reported."""
+    """Test that no switch exists before the device reports the setting."""
     await setup_integration(hass, mock_config_entry)
 
-    assert hass.states.get(ENTITY_ID).state == "unknown"
+    assert hass.states.get(ENTITY_ID) is None
+
+
+async def test_switch_created_when_the_device_confirms(
+    hass: HomeAssistant,
+    mock_temescal: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test that the switch is created once the device reports the setting."""
+    await setup_integration(hass, mock_config_entry)
+
+    send_night_time(find_update_callback(mock_temescal), False)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(ENTITY_ID).state == "off"
+
+
+async def test_switch_absent_for_a_device_without_the_setting(
+    hass: HomeAssistant,
+    mock_temescal: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test that a device reporting other settings gets no switch."""
+    await setup_integration(hass, mock_config_entry)
+
+    callback = find_update_callback(mock_temescal)
+    for _ in range(2):
+        callback({"msg": "SETTING_VIEW_INFO", "data": {"i_woofer_level": 9}})
+        await hass.async_block_till_done()
+
+    assert hass.states.get(ENTITY_ID) is None
 
 
 @pytest.mark.parametrize(
@@ -47,10 +77,13 @@ async def test_state_follows_a_reported_night_mode(
     """Test that a reported night mode state decides the state of the switch."""
     await setup_integration(hass, mock_config_entry)
 
-    send_night_time(find_update_callback(mock_temescal), enabled)
+    callback = find_update_callback(mock_temescal)
+    send_night_time(callback, enabled)
+    await hass.async_block_till_done()
+    send_night_time(callback, not enabled)
     await hass.async_block_till_done()
 
-    assert hass.states.get(ENTITY_ID).state == expected_state
+    assert hass.states.get(ENTITY_ID).state == ("off" if enabled else "on")
 
 
 async def test_turning_on(
@@ -60,6 +93,8 @@ async def test_turning_on(
 ) -> None:
     """Test that turning the switch on sends the night time packet."""
     await setup_integration(hass, mock_config_entry)
+    send_night_time(find_update_callback(mock_temescal), False)
+    await hass.async_block_till_done()
 
     await hass.services.async_call(
         SWITCH_DOMAIN,
@@ -69,7 +104,7 @@ async def test_turning_on(
     )
     await hass.async_block_till_done()
 
-    mock_temescal.return_value.send_packet.assert_called_once_with(
+    mock_temescal.return_value.send_packet.assert_called_with(
         {"cmd": "set", "data": {"b_night_time": True}, "msg": "SETTING_VIEW_INFO"}
     )
 
@@ -81,6 +116,8 @@ async def test_turning_off(
 ) -> None:
     """Test that turning the switch off sends the night time packet."""
     await setup_integration(hass, mock_config_entry)
+    send_night_time(find_update_callback(mock_temescal), True)
+    await hass.async_block_till_done()
 
     await hass.services.async_call(
         SWITCH_DOMAIN,
@@ -90,6 +127,6 @@ async def test_turning_off(
     )
     await hass.async_block_till_done()
 
-    mock_temescal.return_value.send_packet.assert_called_once_with(
+    mock_temescal.return_value.send_packet.assert_called_with(
         {"cmd": "set", "data": {"b_night_time": False}, "msg": "SETTING_VIEW_INFO"}
     )

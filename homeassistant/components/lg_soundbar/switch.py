@@ -5,7 +5,7 @@ from typing import Any, override
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -21,7 +21,26 @@ async def async_setup_entry(
     """Set up switch from a config entry created in the integrations UI."""
     bridge = config_entry.runtime_data
     unique_id = config_entry.unique_id or config_entry.entry_id
-    async_add_entities([LGNightModeSwitch(bridge, unique_id)])
+
+    if bridge.night_time_confirmed:
+        async_add_entities(
+            [LGNightModeSwitch(bridge, unique_id, bridge.night_time_state)]
+        )
+        return
+
+    @callback
+    def add_switch_when_confirmed(response: dict[str, Any]) -> None:
+        """Create the switch once the device reports the night time setting."""
+        if bridge.night_time_confirmed:
+            bridge.remove_listener(add_switch_when_confirmed)
+            async_add_entities(
+                [LGNightModeSwitch(bridge, unique_id, bridge.night_time_state)]
+            )
+
+    config_entry.async_on_unload(
+        partial(bridge.remove_listener, add_switch_when_confirmed)
+    )
+    bridge.add_listener(add_switch_when_confirmed)
 
 
 class LGNightModeSwitch(SwitchEntity):
@@ -33,10 +52,12 @@ class LGNightModeSwitch(SwitchEntity):
     _attr_translation_key = "night_mode"
     _attr_icon = "mdi:weather-night"
 
-    def __init__(self, bridge: TemescalBridge, unique_id: str) -> None:
+    def __init__(
+        self, bridge: TemescalBridge, unique_id: str, night_mode: bool | None
+    ) -> None:
         """Initialize the switch."""
         self._bridge = bridge
-        self._night_mode: bool | None = None
+        self._night_mode = night_mode
         self._attr_unique_id = f"{unique_id}_night_mode"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, unique_id)}, name=bridge.host
