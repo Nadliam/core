@@ -21,6 +21,7 @@ async def async_setup_entry(
     """Set up switch from a config entry created in the integrations UI."""
     bridge = config_entry.runtime_data
     unique_id = config_entry.unique_id or config_entry.entry_id
+    added = False
 
     @callback
     def add_switch_when_confirmed(response: dict[str, Any] | None = None) -> None:
@@ -30,8 +31,12 @@ async def async_setup_entry(
         and from temescal's receiver thread otherwise, so adding the
         entities is scheduled on the event loop instead of running there.
         """
-        if not bridge.night_time_confirmed:
+        nonlocal added
+        if added or not bridge.night_time_confirmed:
             return
+        # A report between registering the listener and the immediate check
+        # can invoke this twice; the guard makes creation one-shot.
+        added = True
         bridge.remove_listener(add_switch_when_confirmed)
         hass.add_job(
             async_add_entities,

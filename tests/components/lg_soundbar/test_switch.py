@@ -64,6 +64,29 @@ async def test_switch_created_from_a_device_thread(
     assert hass.states.get(ENTITY_ID).state == "off"
 
 
+async def test_switch_created_once_when_setup_and_device_report_overlap(
+    hass: HomeAssistant,
+    mock_temescal: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test that overlapping setup and report calls create the switch once.
+
+    A report can arrive while the switch platform is setting up, making
+    both the report listener and the immediate check try to create the
+    switch; the second attempt must be ignored.
+    """
+    await setup_integration(hass, mock_config_entry)
+    callback = find_update_callback(mock_temescal)
+
+    # Fire the report from a thread while setup is still running, so the
+    # listener invocation races the immediate check.
+    await hass.async_add_executor_job(send_night_time, callback, False)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(ENTITY_ID).state == "off"
+    mock_temescal.return_value.send_packet.assert_not_called()
+
+
 async def test_switch_absent_for_a_device_without_the_setting(
     hass: HomeAssistant,
     mock_temescal: MagicMock,
