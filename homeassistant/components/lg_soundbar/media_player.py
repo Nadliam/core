@@ -1,5 +1,6 @@
 """Support for LG soundbars."""
 
+from functools import partial
 from typing import Any, override
 
 import temescal
@@ -133,15 +134,14 @@ class LGDevice(MediaPlayerEntity):
     @override
     async def async_added_to_hass(self) -> None:
         """Register the callback after hass is ready for it."""
+        # Registered before the refresh so it also runs when the refresh
+        # fails or the addition is cancelled: the abort path clears hass
+        # without calling async_will_remove_from_hass.
+        self.async_on_remove(partial(self._bridge.remove_listener, self.handle_event))
         self._bridge.add_listener(self.handle_event)
         # The initial state responses arrive while connecting, before the
         # entities are registered, so ask the device to report again.
         await self.hass.async_add_executor_job(self._bridge.refresh)
-
-    @override
-    async def async_will_remove_from_hass(self) -> None:
-        """Unregister the callback before hass tears the entity down."""
-        self._bridge.remove_listener(self.handle_event)
 
     def handle_event(self, response):
         """Handle responses from the speakers."""
