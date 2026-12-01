@@ -44,6 +44,26 @@ async def test_switch_created_when_the_device_confirms(
     assert hass.states.get(ENTITY_ID).state == "off"
 
 
+async def test_switch_created_from_a_device_thread(
+    hass: HomeAssistant,
+    mock_temescal: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test that the switch is created when the report arrives from a thread.
+
+    temescal invokes the callback on its receiver thread, so the switch
+    creation must be scheduled on the event loop instead of adding the
+    entities from that thread.
+    """
+    await setup_integration(hass, mock_config_entry)
+    callback = find_update_callback(mock_temescal)
+
+    await hass.async_add_executor_job(send_night_time, callback, False)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(ENTITY_ID).state == "off"
+
+
 async def test_switch_absent_for_a_device_without_the_setting(
     hass: HomeAssistant,
     mock_temescal: MagicMock,

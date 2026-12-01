@@ -30,11 +30,16 @@ async def async_setup_entry(
 
     @callback
     def add_switch_when_confirmed(response: dict[str, Any]) -> None:
-        """Create the switch once the device reports the night time setting."""
+        """Create the switch once the device reports the night time setting.
+
+        Called from temescal's receiver thread, so adding the entities is
+        scheduled on the event loop instead of running here.
+        """
         if bridge.night_time_confirmed:
             bridge.remove_listener(add_switch_when_confirmed)
-            async_add_entities(
-                [LGNightTimeSwitch(bridge, unique_id, bridge.night_time_state)]
+            hass.add_job(
+                async_add_entities,
+                [LGNightTimeSwitch(bridge, unique_id, bridge.night_time_state)],
             )
 
     config_entry.async_on_unload(
