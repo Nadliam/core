@@ -54,6 +54,14 @@ class LGNightModeSwitch(SwitchEntity):
         """Unregister the callback before hass tears the entity down."""
         self._bridge.remove_listener(self.handle_event)
 
+    def update(self) -> None:
+        """Ask the device to report its current state.
+
+        Called by Home Assistant on forced refreshes; state changes otherwise
+        arrive through the device's event stream.
+        """
+        self._bridge.refresh()
+
     def handle_event(self, response: dict[str, Any]) -> None:
         """Handle responses from the speakers."""
         data = response.get("data") or {}
