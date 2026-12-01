@@ -65,32 +65,24 @@ async def test_switch_created_from_a_device_thread(
     assert hass.states.get(ENTITY_ID).state == "off"
 
 
-async def test_switch_created_once_when_setup_and_device_report_overlap(
+async def test_switch_created_once_for_queued_reports(
     hass: HomeAssistant,
     mock_temescal: MagicMock,
     mock_config_entry: MockConfigEntry,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Test that overlapping setup and report calls create the switch once.
-
-    A report can arrive while the switch platform is setting up, making
-    both the report listener and the immediate check try to create the
-    switch; the second attempt must be ignored.
-    """
+    """Test that queued confirmation checks create the switch only once."""
     await setup_integration(hass, mock_config_entry)
     callback = find_update_callback(mock_temescal)
 
-    # Fire the report from a thread while setup is still running, so the
-    # listener invocation races the immediate check.
-    await hass.async_add_executor_job(send_night_time, callback, False)
+    # Queue both confirmation checks before either can remove the
+    # listener, so both would create a switch without a one-shot guard.
+    send_night_time(callback, False)
+    send_night_time(callback, False)
     await hass.async_block_till_done()
 
     assert hass.states.get(ENTITY_ID).state == "off"
-    assert not any(
-        "Entity id already exists" in str(record.message)
-        for record in caplog.records
-        if record.levelno >= logging.ERROR
-    )
+    assert not any(record.levelno >= logging.ERROR for record in caplog.records)
     mock_temescal.return_value.send_packet.assert_not_called()
 
 
