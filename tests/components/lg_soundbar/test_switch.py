@@ -67,14 +67,14 @@ async def test_switch_absent_for_a_device_without_the_setting(
         pytest.param(False, "off", id="off"),
     ],
 )
-async def test_state_follows_a_reported_night_mode(
+async def test_state_follows_a_reported_night_time(
     hass: HomeAssistant,
     mock_temescal: MagicMock,
     mock_config_entry: MockConfigEntry,
     enabled: bool,
     expected_state: str,
 ) -> None:
-    """Test that a reported night mode state decides the state of the switch."""
+    """Test that a reported night time state decides the state of the switch."""
     await setup_integration(hass, mock_config_entry)
 
     callback = find_update_callback(mock_temescal)

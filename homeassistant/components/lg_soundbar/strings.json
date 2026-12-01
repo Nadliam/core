@@ -20,7 +20,7 @@
   },
   "entity": {
     "switch": {
-      "night_mode": {
+      "night_time": {
         "name": "Night time"
       }
     }

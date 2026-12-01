@@ -24,7 +24,7 @@ async def async_setup_entry(
 
     if bridge.night_time_confirmed:
         async_add_entities(
-            [LGNightModeSwitch(bridge, unique_id, bridge.night_time_state)]
+            [LGNightTimeSwitch(bridge, unique_id, bridge.night_time_state)]
         )
         return
 
@@ -34,7 +34,7 @@ async def async_setup_entry(
         if bridge.night_time_confirmed:
             bridge.remove_listener(add_switch_when_confirmed)
             async_add_entities(
-                [LGNightModeSwitch(bridge, unique_id, bridge.night_time_state)]
+                [LGNightTimeSwitch(bridge, unique_id, bridge.night_time_state)]
             )
 
     config_entry.async_on_unload(
@@ -43,22 +43,22 @@ async def async_setup_entry(
     bridge.add_listener(add_switch_when_confirmed)
 
 
-class LGNightModeSwitch(SwitchEntity):
+class LGNightTimeSwitch(SwitchEntity):
     """Representation of the night time setting of an LG soundbar."""
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_has_entity_name = True
     _attr_should_poll = False
-    _attr_translation_key = "night_mode"
+    _attr_translation_key = "night_time"
     _attr_icon = "mdi:weather-night"
 
     def __init__(
-        self, bridge: TemescalBridge, unique_id: str, night_mode: bool | None
+        self, bridge: TemescalBridge, unique_id: str, night_time: bool | None
     ) -> None:
         """Initialize the switch."""
         self._bridge = bridge
-        self._night_mode = night_mode
-        self._attr_unique_id = f"{unique_id}_night_mode"
+        self._night_time = night_time
+        self._attr_unique_id = f"{unique_id}_night_time"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, unique_id)}, name=bridge.host
         )
@@ -87,14 +87,14 @@ class LGNightModeSwitch(SwitchEntity):
         """Handle responses from the speakers."""
         data = response.get("data") or {}
         if response["msg"] == MSG_SETTING_VIEW_INFO and KEY_NIGHT_TIME in data:
-            self._night_mode = data[KEY_NIGHT_TIME]
+            self._night_time = data[KEY_NIGHT_TIME]
             self.schedule_update_ha_state()
 
     @property
     @override
     def is_on(self) -> bool | None:
         """Return whether night time is enabled."""
-        return self._night_mode
+        return self._night_time
 
     @override
     def turn_on(self, **kwargs: Any) -> None:
