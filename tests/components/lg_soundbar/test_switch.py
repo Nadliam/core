@@ -100,10 +100,11 @@ async def test_state_follows_a_reported_night_time(
     callback = find_update_callback(mock_temescal)
     send_night_time(callback, enabled)
     await hass.async_block_till_done()
+    assert hass.states.get(ENTITY_ID).state == expected_state
+
     send_night_time(callback, not enabled)
     await hass.async_block_till_done()
-
-    assert hass.states.get(ENTITY_ID).state == ("off" if enabled else "on")
+    assert hass.states.get(ENTITY_ID).state != expected_state
 
 
 async def test_turning_on(
