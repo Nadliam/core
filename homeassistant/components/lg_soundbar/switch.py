@@ -61,7 +61,6 @@ class LGNightTimeSwitch(SwitchEntity):
     _attr_has_entity_name = True
     _attr_should_poll = False
     _attr_translation_key = "night_time"
-    _attr_icon = "mdi:weather-night"
 
     def __init__(self, bridge: TemescalBridge, unique_id: str) -> None:
         """Initialize the switch."""
