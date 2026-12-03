@@ -10,7 +10,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import LGSoundbarConfigEntry, TemescalBridge
-from .const import DOMAIN, KEY_NIGHT_TIME, MSG_SETTING_VIEW_INFO
+from .const import DOMAIN
 
 
 async def async_setup_entry(
@@ -33,9 +33,7 @@ async def async_setup_entry(
         # can schedule this twice; the guard makes creation one-shot.
         added = True
         bridge.remove_listener(add_switch_when_confirmed)
-        async_add_entities(
-            [LGNightTimeSwitch(bridge, unique_id, bridge.night_time_state)]
-        )
+        async_add_entities([LGNightTimeSwitch(bridge, unique_id)])
 
     def add_switch_when_confirmed(response: dict[str, Any] | None = None) -> None:
         """Schedule the confirmation check on the event loop.
@@ -65,12 +63,9 @@ class LGNightTimeSwitch(SwitchEntity):
     _attr_translation_key = "night_time"
     _attr_icon = "mdi:weather-night"
 
-    def __init__(
-        self, bridge: TemescalBridge, unique_id: str, night_time: bool | None
-    ) -> None:
+    def __init__(self, bridge: TemescalBridge, unique_id: str) -> None:
         """Initialize the switch."""
         self._bridge = bridge
-        self._night_time = night_time
         self._attr_unique_id = f"{unique_id}_night_time"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, unique_id)}, name=bridge.host
@@ -79,14 +74,14 @@ class LGNightTimeSwitch(SwitchEntity):
     @override
     async def async_added_to_hass(self) -> None:
         """Register the callback after hass is ready for it."""
-        # Registered before the refresh so it also runs when the refresh
-        # fails or the addition is cancelled: the abort path clears hass
-        # without calling async_will_remove_from_hass.
+        # Registered before the listener so a report during the registration
+        # gap cannot leave the switch subscribed after an aborted addition.
         self.async_on_remove(partial(self._bridge.remove_listener, self.handle_event))
         self._bridge.add_listener(self.handle_event)
-        # The initial state responses arrive while connecting, before the
-        # entities are registered, so ask the device to report again.
-        await self.hass.async_add_executor_job(self._bridge.refresh)
+
+    def handle_event(self, response: dict[str, Any]) -> None:
+        """Handle responses from the speakers."""
+        self.schedule_update_ha_state()
 
     def update(self) -> None:
         """Ask the device to report its current state.
@@ -96,18 +91,11 @@ class LGNightTimeSwitch(SwitchEntity):
         """
         self._bridge.refresh()
 
-    def handle_event(self, response: dict[str, Any]) -> None:
-        """Handle responses from the speakers."""
-        data = response.get("data") or {}
-        if response["msg"] == MSG_SETTING_VIEW_INFO and KEY_NIGHT_TIME in data:
-            self._night_time = data[KEY_NIGHT_TIME]
-            self.schedule_update_ha_state()
-
     @property
     @override
     def is_on(self) -> bool | None:
         """Return whether night time is enabled."""
-        return self._night_time
+        return self._bridge.night_time_state
 
     @override
     def turn_on(self, **kwargs: Any) -> None:
