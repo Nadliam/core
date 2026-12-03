@@ -74,8 +74,7 @@ class LGNightTimeSwitch(SwitchEntity):
     @override
     async def async_added_to_hass(self) -> None:
         """Register the callback after hass is ready for it."""
-        # Registered before the listener so a report during the registration
-        # gap cannot leave the switch subscribed after an aborted addition.
+        # Registered first so it also runs when the addition is aborted.
         self.async_on_remove(partial(self._bridge.remove_listener, self.handle_event))
         self._bridge.add_listener(self.handle_event)
 
