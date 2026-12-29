@@ -197,49 +197,40 @@ async def test_state_follows_a_reported_night_time(
     assert hass.states.get(ENTITY_ID).state == toggled_state
 
 
-async def test_turning_on(
+@pytest.mark.parametrize(
+    ("initial_state", "service", "expected_value"),
+    [
+        pytest.param(False, SwitchService.TURN_ON, True, id="turn-on"),
+        pytest.param(True, SwitchService.TURN_OFF, False, id="turn-off"),
+    ],
+)
+async def test_switching_sends_the_night_time_packet(
     hass: HomeAssistant,
     mock_temescal: MagicMock,
     mock_config_entry: MockConfigEntry,
+    initial_state: bool,
+    service: SwitchService,
+    expected_value: bool,
 ) -> None:
-    """Test that turning the switch on sends the night time packet."""
+    """Test that switching sends the night time packet."""
     await setup_integration(hass, mock_config_entry)
-    send_night_time(find_update_callback(mock_temescal), False)
+    send_night_time(find_update_callback(mock_temescal), initial_state)
     await hass.async_block_till_done()
 
     await hass.services.async_call(
         SWITCH_DOMAIN,
-        SwitchService.TURN_ON,
+        service,
         {TargetKey.ENTITY_ID: ENTITY_ID},
         blocking=True,
     )
     await hass.async_block_till_done()
 
     mock_temescal.return_value.send_packet.assert_called_with(
-        {"cmd": "set", "data": {"b_night_time": True}, "msg": "SETTING_VIEW_INFO"}
-    )
-
-
-async def test_turning_off(
-    hass: HomeAssistant,
-    mock_temescal: MagicMock,
-    mock_config_entry: MockConfigEntry,
-) -> None:
-    """Test that turning the switch off sends the night time packet."""
-    await setup_integration(hass, mock_config_entry)
-    send_night_time(find_update_callback(mock_temescal), True)
-    await hass.async_block_till_done()
-
-    await hass.services.async_call(
-        SWITCH_DOMAIN,
-        SwitchService.TURN_OFF,
-        {TargetKey.ENTITY_ID: ENTITY_ID},
-        blocking=True,
-    )
-    await hass.async_block_till_done()
-
-    mock_temescal.return_value.send_packet.assert_called_with(
-        {"cmd": "set", "data": {"b_night_time": False}, "msg": "SETTING_VIEW_INFO"}
+        {
+            "cmd": "set",
+            "data": {"b_night_time": expected_value},
+            "msg": "SETTING_VIEW_INFO",
+        }
     )
 
 
