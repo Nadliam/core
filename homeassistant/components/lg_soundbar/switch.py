@@ -1,17 +1,16 @@
 """Switch to control the night time setting of an LG soundbar."""
 
-from functools import partial
 from typing import Any, override
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import LGSoundbarConfigEntry, TemescalBridge
-from .const import DOMAIN, KEY_NIGHT_TIME, MSG_SETTING_VIEW_INFO
+from .const import KEY_NIGHT_TIME, MSG_SETTING_VIEW_INFO
+from .entity import LGSoundbarEntity
 
 
 async def async_setup_entry(
@@ -61,38 +60,23 @@ async def async_setup_entry(
     async_add_switch_when_confirmed()
 
 
-class LGNightTimeSwitch(SwitchEntity):
+class LGNightTimeSwitch(LGSoundbarEntity, SwitchEntity):
     """Representation of the night time setting of an LG soundbar."""
 
     _attr_entity_category = EntityCategory.CONFIG
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_translation_key = "night_time"
 
     def __init__(self, bridge: TemescalBridge, unique_id: str) -> None:
         """Initialize the switch."""
-        self._bridge = bridge
+        super().__init__(bridge, unique_id)
         self._attr_unique_id = f"{unique_id}_night_time"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, unique_id)}, name=bridge.host
-        )
 
     @override
-    async def async_added_to_hass(self) -> None:
-        """Register the callback after hass is ready for it."""
-        # Registered first so it also runs when the addition is aborted.
-        self.async_on_remove(partial(self._bridge.remove_listener, self.handle_event))
-        self._bridge.add_listener(self.handle_event)
-
     def handle_event(self, response: dict[str, Any]) -> None:
         """Handle responses from the speakers."""
         data = response.get("data") or {}
         if response.get("msg") == MSG_SETTING_VIEW_INFO and KEY_NIGHT_TIME in data:
             self.schedule_update_ha_state()
-
-    def update(self) -> None:
-        """Ask the device to report its current state."""
-        self._bridge.refresh()
 
     @property
     @override

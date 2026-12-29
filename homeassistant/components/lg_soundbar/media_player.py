@@ -1,6 +1,5 @@
 """Support for LG soundbars."""
 
-from functools import partial
 from typing import Any, override
 
 import temescal
@@ -11,11 +10,11 @@ from homeassistant.components.media_player import (
     MediaPlayerState,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import LGSoundbarConfigEntry, TemescalBridge
-from .const import DOMAIN, MSG_SETTING_VIEW_INFO
+from .const import MSG_SETTING_VIEW_INFO
+from .entity import LGSoundbarEntity
 
 EQUIVALENT_FUNCTIONS = (
     ("Optical/HDMI ARC", "E-ARC", "ARC", "LG Optical", "Optical", "Optical2"),
@@ -81,10 +80,9 @@ async def async_setup_entry(
     )
 
 
-class LGDevice(MediaPlayerEntity):
+class LGDevice(LGSoundbarEntity, MediaPlayerEntity):
     """Representation of an LG soundbar device."""
 
-    _attr_should_poll = False
     # Default to ON to ensure compatibility with models
     # that don't send a powerstatus message
     _attr_state = MediaPlayerState.ON
@@ -98,14 +96,12 @@ class LGDevice(MediaPlayerEntity):
         | MediaPlayerEntityFeature.PLAY
         | MediaPlayerEntityFeature.PAUSE
     )
-    _attr_has_entity_name = True
     _attr_name = None
 
     def __init__(self, bridge: TemescalBridge, unique_id: str) -> None:
         """Initialize the LG speakers."""
-        self._bridge = bridge
+        super().__init__(bridge, unique_id)
         self._device = bridge.device
-        self._attr_unique_id = unique_id
 
         self._volume = 0
         self._volume_min = 0
@@ -127,21 +123,17 @@ class LGDevice(MediaPlayerEntity):
         # Starts out matching the ON default of _attr_state, for the same reason
         self._device_on = True
         self._stream_type = 0
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, unique_id)}, name=bridge.host
-        )
 
     @override
     async def async_added_to_hass(self) -> None:
         """Register the callback after hass is ready for it."""
-        # Registered first so it also runs when the addition is aborted.
-        self.async_on_remove(partial(self._bridge.remove_listener, self.handle_event))
-        self._bridge.add_listener(self.handle_event)
+        await super().async_added_to_hass()
         # The initial state responses arrive while connecting, before the
         # entities are registered, so ask the device to report again.
         await self.hass.async_add_executor_job(self._bridge.refresh)
 
-    def handle_event(self, response):
+    @override
+    def handle_event(self, response: dict[str, Any]) -> None:
         """Handle responses from the speakers."""
         data = response.get("data") or {}
         if response["msg"] == "EQ_VIEW_INFO":
@@ -235,10 +227,6 @@ class LGDevice(MediaPlayerEntity):
             self._attr_media_title = data["s_title"].strip() or None
         if "b_support_play_ctrl" in data:
             self._support_play_control = data["b_support_play_ctrl"]
-
-    def update(self) -> None:
-        """Ask the device to report its current state."""
-        self._bridge.refresh()
 
     @property
     @override
