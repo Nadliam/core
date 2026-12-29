@@ -44,13 +44,9 @@ async def async_setup_entry(
         async_add_entities([LGNightTimeSwitch(bridge, unique_id)])
 
     def add_switch_when_confirmed(response: dict[str, Any] | None = None) -> None:
-        """Schedule the confirmation check on the event loop.
-
-        Registered as the bridge listener, which temescal invokes on its
-        receiver thread, and also called directly for a device that has
-        already confirmed.
-        """
-        hass.add_job(async_add_switch_when_confirmed)
+        """Schedule discovery on the event loop after support is confirmed."""
+        if bridge.night_time_confirmed:
+            hass.add_job(async_add_switch_when_confirmed)
 
     @callback
     def stop_discovery() -> None:
@@ -59,12 +55,10 @@ async def async_setup_entry(
         stopped = True
         bridge.remove_listener(add_switch_when_confirmed)
 
-    # Register before checking the flag so a report between the two cannot
-    # be lost; the flag is sticky, so an already-confirmed device creates
-    # the switch on this immediate call.
+    # Register before checking so an intervening report cannot be missed.
     config_entry.async_on_unload(stop_discovery)
     bridge.add_listener(add_switch_when_confirmed)
-    add_switch_when_confirmed(None)
+    async_add_switch_when_confirmed()
 
 
 class LGNightTimeSwitch(SwitchEntity):
