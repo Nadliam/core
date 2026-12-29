@@ -24,9 +24,9 @@ def send_night_time(callback: MagicMock, enabled: bool) -> None:
     callback({"msg": "SETTING_VIEW_INFO", "data": {"b_night_time": enabled}})
 
 
+@pytest.mark.usefixtures("mock_temescal")
 async def test_switch_absent_until_the_device_confirms(
     hass: HomeAssistant,
-    mock_temescal: MagicMock,
     mock_config_entry: MockConfigEntry,
 ) -> None:
     """Test that no switch exists before the device reports the setting."""
