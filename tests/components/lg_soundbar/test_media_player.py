@@ -7,11 +7,9 @@ from pytest_homeassistant.common import MockConfigEntry
 import temescal
 
 from homeassistant.components.media_player import (
-    ATTR_INPUT_SOURCE_LIST,
-    ATTR_MEDIA_VOLUME_LEVEL,
-    ATTR_SOUND_MODE,
-    ATTR_SOUND_MODE_LIST,
     DOMAIN as MEDIA_PLAYER_DOMAIN,
+    MediaPlayerEntityCapabilityAttribute,
+    MediaPlayerEntityStateAttribute,
     MediaPlayerService,
     MediaPlayerServiceArgument,
     MediaPlayerState,
@@ -114,7 +112,9 @@ async def test_source_list_only_contains_offered_functions(
     send_func_view_info(find_update_callback(mock_temescal), "E-ARC")
     await hass.async_block_till_done()
 
-    assert hass.states.get(ENTITY_ID).attributes[ATTR_INPUT_SOURCE_LIST] == [
+    assert hass.states.get(ENTITY_ID).attributes[
+        MediaPlayerEntityCapabilityAttribute.INPUT_SOURCE_LIST
+    ] == [
         "Bluetooth",
         "HDMI",
         "Optical/HDMI ARC",
@@ -170,7 +170,7 @@ async def test_sound_modes_beyond_the_library_table_are_offered(
     await hass.async_block_till_done()
 
     assert (state := hass.states.get(ENTITY_ID))
-    assert state.attributes[ATTR_SOUND_MODE_LIST] == [
+    assert state.attributes[MediaPlayerEntityCapabilityAttribute.SOUND_MODE_LIST] == [
         "Cinema",
         "Standard",
         "Unknown (23)",
@@ -178,7 +178,9 @@ async def test_sound_modes_beyond_the_library_table_are_offered(
         "Unknown (25)",
         "Unknown (26)",
     ]
-    assert state.attributes[ATTR_SOUND_MODE] == "Unknown (23)"
+    assert (
+        state.attributes[MediaPlayerEntityStateAttribute.SOUND_MODE] == "Unknown (23)"
+    )
 
 
 async def test_selecting_a_sound_mode_beyond_the_library_table(
@@ -242,7 +244,12 @@ async def test_selecting_a_source_the_device_does_not_offer(
     send_func_view_info(find_update_callback(mock_temescal), "Bluetooth")
     await hass.async_block_till_done()
 
-    assert "E-ARC" not in hass.states.get(ENTITY_ID).attributes[ATTR_INPUT_SOURCE_LIST]
+    assert (
+        "E-ARC"
+        not in hass.states.get(ENTITY_ID).attributes[
+            MediaPlayerEntityCapabilityAttribute.INPUT_SOURCE_LIST
+        ]
+    )
 
     await hass.services.async_call(
         MEDIA_PLAYER_DOMAIN,
@@ -312,7 +319,12 @@ async def test_initial_refresh_restores_state_after_an_early_report(
     mock_temescal.return_value.get_settings.side_effect = report_volume
     await setup_integration(hass, mock_config_entry)
 
-    assert hass.states.get(ENTITY_ID).attributes[ATTR_MEDIA_VOLUME_LEVEL] == 0.5
+    assert (
+        hass.states.get(ENTITY_ID).attributes[
+            MediaPlayerEntityStateAttribute.MEDIA_VOLUME_LEVEL
+        ]
+        == 0.5
+    )
 
 
 @pytest.mark.parametrize(
