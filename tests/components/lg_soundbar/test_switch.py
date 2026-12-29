@@ -45,6 +45,24 @@ async def test_switch_created_when_the_device_confirms(
     assert hass.states.get(ENTITY_ID).state == "off"
 
 
+async def test_switch_created_from_an_initial_report(
+    hass: HomeAssistant,
+    mock_temescal: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test discovery from a report received before platforms are loaded."""
+
+    def report_night_time_once() -> None:
+        """Report support only during the bridge's first settings request."""
+        mock_temescal.return_value.get_settings.side_effect = None
+        send_night_time(find_update_callback(mock_temescal), False)
+
+    mock_temescal.return_value.get_settings.side_effect = report_night_time_once
+    await setup_integration(hass, mock_config_entry)
+
+    assert hass.states.get(ENTITY_ID).state == "off"
+
+
 async def test_switch_created_from_a_device_thread(
     hass: HomeAssistant,
     mock_temescal: MagicMock,
