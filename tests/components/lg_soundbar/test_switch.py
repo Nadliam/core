@@ -11,10 +11,13 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from homeassistant.components.homeassistant import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.components.homeassistant.const import HomeAssistantService
+from homeassistant.components.lg_soundbar.const import DOMAIN
+from homeassistant.components.media_player import DOMAIN as MEDIA_PLAYER_DOMAIN
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN, SwitchService
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, TargetKey
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
 from . import find_update_callback, setup_integration
@@ -36,6 +39,41 @@ async def test_switch_absent_until_the_device_confirms(
     await setup_integration(hass, mock_config_entry)
 
     assert hass.states.get(ENTITY_ID) is None
+
+
+async def test_switch_works_with_the_media_player_disabled(
+    hass: HomeAssistant,
+    mock_temescal: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Test that the switch is discovered and works without the media player."""
+    entity_registry.async_get_or_create(
+        MEDIA_PLAYER_DOMAIN,
+        DOMAIN,
+        mock_config_entry.unique_id or mock_config_entry.entry_id,
+        suggested_object_id="127_0_0_1",
+        disabled_by=er.RegistryEntryDisabler.USER,
+    )
+
+    await setup_integration(hass, mock_config_entry)
+
+    assert hass.states.get("media_player.127_0_0_1") is None
+    send_night_time(find_update_callback(mock_temescal), False)
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY_ID).state == "off"
+
+    await hass.services.async_call(
+        SWITCH_DOMAIN,
+        SwitchService.TURN_ON,
+        {TargetKey.ENTITY_ID: ENTITY_ID},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+    mock_temescal.return_value.send_packet.assert_called_with(
+        {"cmd": "set", "data": {"b_night_time": True}, "msg": "SETTING_VIEW_INFO"}
+    )
 
 
 async def test_switch_created_when_the_device_confirms(
