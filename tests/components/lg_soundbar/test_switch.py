@@ -1,5 +1,6 @@
 """Test the lg_soundbar switch."""
 
+import asyncio
 from collections.abc import Callable
 import logging
 from typing import Any
@@ -10,6 +11,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from homeassistant.components.homeassistant import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.components.homeassistant.const import HomeAssistantService
+from homeassistant.components.lg_soundbar.media_player import LGDevice
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN, SwitchService
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, TargetKey
@@ -123,6 +125,47 @@ async def test_switch_not_created_when_unloaded_before_the_check(
     await hass.config_entries.async_unload(mock_config_entry.entry_id)
     await hass.async_block_till_done()
 
+    assert hass.states.get(ENTITY_ID) is None
+
+
+async def test_switch_not_created_when_a_report_arrives_while_unloading(
+    hass: HomeAssistant,
+    mock_temescal: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test that a check queued while unloading adds no switch."""
+    await setup_integration(hass, mock_config_entry)
+    callback = find_update_callback(mock_temescal)
+
+    gate = asyncio.Event()
+    original_will_remove = LGDevice.async_will_remove_from_hass
+
+    async def slow_will_remove(self: LGDevice) -> None:
+        """Hold the entity removal so the queued check runs while unloading."""
+        await gate.wait()
+        await original_will_remove(self)
+
+    monkeypatch.setattr(LGDevice, "async_will_remove_from_hass", slow_will_remove)
+
+    def send_report_while_unloading() -> None:
+        """Report the setting while the entry is unloading."""
+        if mock_config_entry.state is ConfigEntryState.UNLOAD_IN_PROGRESS:
+            send_night_time(callback, False)
+
+    unsub = mock_config_entry.async_on_state_change(send_report_while_unloading)
+    unload_task = hass.async_create_task(
+        hass.config_entries.async_unload(mock_config_entry.entry_id)
+    )
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    state_while_suspended = mock_config_entry.state
+    unsub()
+    gate.set()
+    await unload_task
+    await hass.async_block_till_done()
+
+    assert state_while_suspended is ConfigEntryState.UNLOAD_IN_PROGRESS
     assert hass.states.get(ENTITY_ID) is None
 
 
