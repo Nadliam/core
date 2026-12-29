@@ -1,12 +1,13 @@
 """Test the lg_soundbar switch."""
 
 import logging
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN, SwitchService
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import TargetKey
 from homeassistant.core import HomeAssistant
 
@@ -120,25 +121,31 @@ async def test_switch_not_created_when_unloaded_before_the_check(
     assert hass.states.get(ENTITY_ID) is None
 
 
-async def test_switch_not_created_when_a_queued_check_survives_a_reload(
+async def test_switch_not_created_when_a_report_arrives_during_reload(
     hass: HomeAssistant,
     mock_temescal: MagicMock,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """Test that a check queued before a reload adds no switch."""
+    """Test that a report received while unloading adds no switch."""
     await setup_integration(hass, mock_config_entry)
     callback = find_update_callback(mock_temescal)
 
-    # Hold back the queued check until after the reload has finished.
-    with patch.object(hass, "add_job") as mock_add_job:
-        send_night_time(callback, False)
-    queued_check = mock_add_job.call_args.args[0]
+    def send_report_while_unloading() -> None:
+        """Report the setting while the entry is unloading."""
+        if mock_config_entry.state is ConfigEntryState.UNLOAD_IN_PROGRESS:
+            send_night_time(callback, False)
 
+    unsub = mock_config_entry.async_on_state_change(send_report_while_unloading)
     await hass.config_entries.async_reload(mock_config_entry.entry_id)
-    queued_check()
+    unsub()
     await hass.async_block_till_done()
 
     assert hass.states.get(ENTITY_ID) is None
+
+    send_night_time(find_update_callback(mock_temescal), False)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(ENTITY_ID).state == "off"
 
 
 async def test_switch_absent_for_a_device_without_the_setting(
