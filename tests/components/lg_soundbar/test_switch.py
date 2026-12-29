@@ -1,7 +1,7 @@
 """Test the lg_soundbar switch."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 import logging
 from typing import Any
 from unittest.mock import MagicMock
@@ -14,8 +14,8 @@ from homeassistant.components.homeassistant.const import HomeAssistantService
 from homeassistant.components.lg_soundbar.const import DOMAIN
 from homeassistant.components.media_player import DOMAIN as MEDIA_PLAYER_DOMAIN
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN, SwitchService
-from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_ENTITY_ID, TargetKey
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.const import ATTR_ENTITY_ID, Platform, TargetKey
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -179,7 +179,9 @@ async def test_switch_not_created_when_a_report_arrives_while_unloading(
     release_unload = asyncio.Event()
     original_unload_platforms = hass.config_entries.async_unload_platforms
 
-    async def hold_unload_platforms(entry, platforms) -> bool:
+    async def hold_unload_platforms(
+        entry: ConfigEntry, platforms: Iterable[Platform | str]
+    ) -> bool:
         """Hold the platform unload so the report arrives while unloading."""
         unload_held.set()
         await release_unload.wait()
