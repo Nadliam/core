@@ -11,7 +11,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import LGSoundbarConfigEntry, TemescalBridge
-from .const import DOMAIN
+from .const import DOMAIN, KEY_NIGHT_TIME, MSG_SETTING_VIEW_INFO
 
 
 async def async_setup_entry(
@@ -86,7 +86,9 @@ class LGNightTimeSwitch(SwitchEntity):
 
     def handle_event(self, response: dict[str, Any]) -> None:
         """Handle responses from the speakers."""
-        self.schedule_update_ha_state()
+        data = response.get("data") or {}
+        if response.get("msg") == MSG_SETTING_VIEW_INFO and KEY_NIGHT_TIME in data:
+            self.schedule_update_ha_state()
 
     def update(self) -> None:
         """Ask the device to report its current state."""
