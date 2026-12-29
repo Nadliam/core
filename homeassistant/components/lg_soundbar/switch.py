@@ -42,7 +42,7 @@ async def async_setup_entry(
         bridge.remove_listener(add_switch_when_confirmed)
         async_add_entities([LGNightTimeSwitch(bridge, unique_id)])
 
-    def add_switch_when_confirmed(response: dict[str, Any] | None = None) -> None:
+    def add_switch_when_confirmed(response: dict[str, Any]) -> None:
         """Schedule discovery on the event loop after support is confirmed."""
         if bridge.night_time_confirmed:
             hass.add_job(async_add_switch_when_confirmed)
