@@ -237,11 +237,7 @@ class LGDevice(MediaPlayerEntity):
             self._support_play_control = data["b_support_play_ctrl"]
 
     def update(self) -> None:
-        """Ask the device to report its current state.
-
-        Called by Home Assistant on forced refreshes; state changes otherwise
-        arrive through the device's event stream.
-        """
+        """Ask the device to report its current state."""
         self._bridge.refresh()
 
     @property
