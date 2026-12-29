@@ -158,10 +158,10 @@ async def test_switch_absent_for_a_device_without_the_setting(
 
 
 @pytest.mark.parametrize(
-    ("enabled", "expected_state"),
+    ("enabled", "expected_state", "toggled_state"),
     [
-        pytest.param(True, "on", id="on"),
-        pytest.param(False, "off", id="off"),
+        pytest.param(True, "on", "off", id="on"),
+        pytest.param(False, "off", "on", id="off"),
     ],
 )
 async def test_state_follows_a_reported_night_time(
@@ -170,6 +170,7 @@ async def test_state_follows_a_reported_night_time(
     mock_config_entry: MockConfigEntry,
     enabled: bool,
     expected_state: str,
+    toggled_state: str,
 ) -> None:
     """Test that a reported night time state decides the state of the switch."""
     await setup_integration(hass, mock_config_entry)
@@ -181,7 +182,7 @@ async def test_state_follows_a_reported_night_time(
 
     send_night_time(callback, not enabled)
     await hass.async_block_till_done()
-    assert hass.states.get(ENTITY_ID).state != expected_state
+    assert hass.states.get(ENTITY_ID).state == toggled_state
 
 
 async def test_turning_on(
