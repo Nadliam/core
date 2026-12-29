@@ -1,6 +1,8 @@
 """Test the lg_soundbar switch."""
 
+from collections.abc import Callable
 import logging
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -19,7 +21,7 @@ from . import find_update_callback, setup_integration
 ENTITY_ID = "switch.127_0_0_1_night_time"
 
 
-def send_night_time(callback: MagicMock, enabled: bool) -> None:
+def send_night_time(callback: Callable[[dict[str, Any]], None], enabled: bool) -> None:
     """Report the given night time state via the callback."""
     callback({"msg": "SETTING_VIEW_INFO", "data": {"b_night_time": enabled}})
 
