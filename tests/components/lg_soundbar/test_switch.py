@@ -1,7 +1,7 @@
 """Test the lg_soundbar switch."""
 
 import logging
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
@@ -97,6 +97,27 @@ async def test_switch_not_created_when_unloaded_before_the_check(
 
     send_night_time(callback, False)
     await hass.config_entries.async_unload(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(ENTITY_ID) is None
+
+
+async def test_switch_not_created_when_a_queued_check_survives_a_reload(
+    hass: HomeAssistant,
+    mock_temescal: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test that a check queued before a reload adds no switch."""
+    await setup_integration(hass, mock_config_entry)
+    callback = find_update_callback(mock_temescal)
+
+    # Hold back the queued check until after the reload has finished.
+    with patch.object(hass, "add_job") as mock_add_job:
+        send_night_time(callback, False)
+    queued_check = mock_add_job.call_args.args[0]
+
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    queued_check()
     await hass.async_block_till_done()
 
     assert hass.states.get(ENTITY_ID) is None

@@ -23,6 +23,7 @@ async def async_setup_entry(
     bridge = config_entry.runtime_data
     unique_id = config_entry.unique_id or config_entry.entry_id
     added = False
+    stopped = False
 
     @callback
     def async_add_switch_when_confirmed() -> None:
@@ -30,6 +31,7 @@ async def async_setup_entry(
         nonlocal added
         if (
             added
+            or stopped
             or config_entry.state
             not in (ConfigEntryState.SETUP_IN_PROGRESS, ConfigEntryState.LOADED)
             or not bridge.night_time_confirmed
@@ -50,12 +52,17 @@ async def async_setup_entry(
         """
         hass.add_job(async_add_switch_when_confirmed)
 
+    @callback
+    def stop_discovery() -> None:
+        """Stop discovery when the entry unloads."""
+        nonlocal stopped
+        stopped = True
+        bridge.remove_listener(add_switch_when_confirmed)
+
     # Register before checking the flag so a report between the two cannot
     # be lost; the flag is sticky, so an already-confirmed device creates
     # the switch on this immediate call.
-    config_entry.async_on_unload(
-        partial(bridge.remove_listener, add_switch_when_confirmed)
-    )
+    config_entry.async_on_unload(stop_discovery)
     bridge.add_listener(add_switch_when_confirmed)
     add_switch_when_confirmed(None)
 
