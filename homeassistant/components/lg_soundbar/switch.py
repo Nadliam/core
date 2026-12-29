@@ -4,6 +4,7 @@ from functools import partial
 from typing import Any, override
 
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -27,7 +28,12 @@ async def async_setup_entry(
     def async_add_switch_when_confirmed() -> None:
         """Create the switch on the event loop once support is confirmed."""
         nonlocal added
-        if added or not bridge.night_time_confirmed:
+        if (
+            added
+            or config_entry.state
+            not in (ConfigEntryState.SETUP_IN_PROGRESS, ConfigEntryState.LOADED)
+            or not bridge.night_time_confirmed
+        ):
             return
         # A report between registering the listener and the immediate check
         # can schedule this twice; the guard makes creation one-shot.

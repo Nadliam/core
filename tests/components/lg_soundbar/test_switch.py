@@ -86,6 +86,22 @@ async def test_switch_created_once_for_queued_reports(
     mock_temescal.return_value.send_packet.assert_not_called()
 
 
+async def test_switch_not_created_when_unloaded_before_the_check(
+    hass: HomeAssistant,
+    mock_temescal: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test that a queued confirmation check adds no switch after unload."""
+    await setup_integration(hass, mock_config_entry)
+    callback = find_update_callback(mock_temescal)
+
+    send_night_time(callback, False)
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(ENTITY_ID) is None
+
+
 async def test_switch_absent_for_a_device_without_the_setting(
     hass: HomeAssistant,
     mock_temescal: MagicMock,
