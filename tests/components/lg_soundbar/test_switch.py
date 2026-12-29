@@ -6,10 +6,15 @@ from unittest.mock import MagicMock
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
+from homeassistant.components.homeassistant import (
+    DOMAIN as HOMEASSISTANT_DOMAIN,
+    SERVICE_UPDATE_ENTITY,
+)
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN, SwitchService
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import TargetKey
+from homeassistant.const import ATTR_ENTITY_ID, TargetKey
 from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
 
 from . import find_update_callback, setup_integration
 
@@ -236,3 +241,25 @@ async def test_turning_off(
     mock_temescal.return_value.send_packet.assert_called_with(
         {"cmd": "set", "data": {"b_night_time": False}, "msg": "SETTING_VIEW_INFO"}
     )
+
+
+async def test_forced_refresh_asks_the_device_for_its_settings(
+    hass: HomeAssistant,
+    mock_temescal: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test that a forced refresh asks the device to report its state."""
+    await setup_integration(hass, mock_config_entry)
+    send_night_time(find_update_callback(mock_temescal), False)
+    await hass.async_block_till_done()
+    mock_temescal.return_value.get_settings.reset_mock()
+
+    await async_setup_component(hass, HOMEASSISTANT_DOMAIN, {})
+    await hass.services.async_call(
+        HOMEASSISTANT_DOMAIN,
+        SERVICE_UPDATE_ENTITY,
+        {ATTR_ENTITY_ID: ENTITY_ID},
+        blocking=True,
+    )
+
+    mock_temescal.return_value.get_settings.assert_called_once_with()
