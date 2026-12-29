@@ -300,7 +300,7 @@ async def test_initial_refresh_restores_state_after_an_early_report(
     reports = 0
 
     def report_volume() -> None:
-        """Report a different volume on each settings request."""
+        """Report a different volume on each speaker-info request."""
         nonlocal reports
         reports += 1
         volume = 10 if reports == 1 else 50
@@ -316,7 +316,7 @@ async def test_initial_refresh_restores_state_after_an_early_report(
             }
         )
 
-    mock_temescal.return_value.get_settings.side_effect = report_volume
+    mock_temescal.return_value.get_info.side_effect = report_volume
     await setup_integration(hass, mock_config_entry)
 
     assert (
