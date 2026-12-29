@@ -8,6 +8,7 @@ import temescal
 
 from homeassistant.components.media_player import (
     ATTR_INPUT_SOURCE_LIST,
+    ATTR_MEDIA_VOLUME_LEVEL,
     ATTR_SOUND_MODE,
     ATTR_SOUND_MODE_LIST,
     DOMAIN as MEDIA_PLAYER_DOMAIN,
@@ -281,6 +282,37 @@ async def test_state_stays_on_without_a_reported_power_status(
     await hass.async_block_till_done()
 
     assert hass.states.get(ENTITY_ID).state == MediaPlayerState.ON
+
+
+async def test_initial_refresh_restores_state_after_an_early_report(
+    hass: HomeAssistant,
+    mock_temescal: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test that the initial refresh restores state after an early report."""
+    reports = 0
+
+    def report_volume() -> None:
+        """Report a different volume on each settings request."""
+        nonlocal reports
+        reports += 1
+        volume = 10 if reports == 1 else 50
+        find_update_callback(mock_temescal)(
+            {
+                "msg": "SPK_LIST_VIEW_INFO",
+                "data": {
+                    "i_vol": volume,
+                    "i_vol_min": 0,
+                    "i_vol_max": 100,
+                    "b_mute": False,
+                },
+            }
+        )
+
+    mock_temescal.return_value.get_settings.side_effect = report_volume
+    await setup_integration(hass, mock_config_entry)
+
+    assert hass.states.get(ENTITY_ID).attributes[ATTR_MEDIA_VOLUME_LEVEL] == 0.5
 
 
 @pytest.mark.parametrize(
